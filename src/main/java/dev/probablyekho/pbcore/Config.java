@@ -16,12 +16,18 @@ public class Config {
     public static final ModConfigSpec.ConfigValue<String> MONSTER_ROOM_MOSSY_COBBLE = BUILDER
             .comment("A block to replace mossy cobblestone in monster rooms with")
             .define("mossy_cobblestone", "minecraft:mossy_cobblestone");
+    public static final ModConfigSpec.ConfigValue<String> SPIKE_OBSIDIAN = BUILDER
+            .comment("A block to replace obsidian in quark's nether spikes")
+            .define("obsidian", "minecraft:obsidian");
 
     public static BlockState getDungeonCobblestone() {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse(MONSTER_ROOM_COBBLE.get())).defaultBlockState();
     }
     public static BlockState getDungeonMossyCobblestone() {
         return BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse(MONSTER_ROOM_MOSSY_COBBLE.get())).defaultBlockState();
+    }
+    public static BlockState getSpikeObsidian() {
+        return BuiltInRegistries.BLOCK.get(ResourceLocation.tryParse(SPIKE_OBSIDIAN.get())).defaultBlockState();
     }
 
     static final ModConfigSpec SPEC = BUILDER.build();
