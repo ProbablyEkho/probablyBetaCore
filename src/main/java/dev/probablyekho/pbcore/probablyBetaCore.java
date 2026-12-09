@@ -9,6 +9,7 @@ import dev.probablyekho.pbcore.item.ItemRegistry;
 import dev.probablyekho.pbcore.item.QuiverItem;
 import dev.probablyekho.pbcore.sound.SoundRegistry;
 import dev.probablyekho.pbcore.worldgen.FeatureRegistry;
+import dev.probablyekho.pbcore.worldgen.WorldAxisMarkChunkHook;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.dispenser.BlockSource;
@@ -70,6 +71,7 @@ public class probablyBetaCore {
         // Note that this is necessary if and only if we want *this* class (probablyBetaCore) to respond directly to events.
         // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
+        NeoForge.EVENT_BUS.register(new WorldAxisMarkChunkHook());
 
         BlockRegistry.register(modEventBus);
         ItemRegistry.register(modEventBus);
