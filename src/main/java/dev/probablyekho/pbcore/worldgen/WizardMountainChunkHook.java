@@ -1,47 +1,79 @@
 package dev.probablyekho.pbcore.worldgen;
 
-import com.mojang.serialization.Codec;
+import dev.probablyekho.pbcore.probablyBetaCore;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.WorldGenLevel;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.levelgen.Heightmap;
-import net.minecraft.world.level.levelgen.feature.Feature;
-import net.minecraft.world.level.levelgen.feature.FeaturePlaceContext;
-import net.minecraft.world.level.material.PushReaction;
+import net.neoforged.bus.api.SubscribeEvent;
+import net.neoforged.neoforge.event.level.ChunkEvent;
+import net.neoforged.neoforge.event.tick.LevelTickEvent;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.Map;
+import java.util.*;
 
-public class WizardMountainFeature extends Feature<WizardMountainConfig> {
-    public WizardMountainFeature(Codec<WizardMountainConfig> codec) {
-        super(codec);
+public class WizardMountainChunkHook {
+    private static final Deque<ChunkPos> QUEUE = new ArrayDeque<>();
+
+    @SubscribeEvent
+    public void onChunkLoad(ChunkEvent.Load event) {
+        if (event.isNewChunk() && event.getLevel() instanceof ServerLevel serverLevel && serverLevel.dimension() == Level.OVERWORLD) {
+            ChunkPos chunkPos = event.getChunk().getPos();
+            if(serverLevel.random.nextInt(1500) == 0) {
+                synchronized (QUEUE) {
+                    QUEUE.add(chunkPos);
+                }
+            }
+        }
     }
-    @Override
-    public boolean place(FeaturePlaceContext<WizardMountainConfig> context) {
-        RandomSource randomSource = context.random();
-        WizardMountainConfig config = context.config();
-        int radius = config.radius.sample(randomSource);
+
+    @SubscribeEvent
+    public void onLevelTick(LevelTickEvent.Post event) {
+        if (event.getLevel() instanceof ServerLevel serverLevel && serverLevel.dimension() == Level.OVERWORLD) {
+            for (int i = 0; i < 8; i++) {
+                ChunkPos pos;
+                synchronized (QUEUE) {
+                    pos = QUEUE.poll();
+                }
+                if (pos == null) {
+                    return;
+                }
+                try {
+                    serverLevel.getChunk(pos.x, pos.z);
+                    generateChunk(serverLevel, serverLevel.random.nextInt(pos.getMinBlockX(), pos.getMaxBlockX()), serverLevel.random.nextInt(pos.getMinBlockZ(), pos.getMaxBlockZ()));
+                } catch (Exception e) {
+                    probablyBetaCore.LOGGER.error("Failed to place in chunk {}", pos, e);
+                }
+            }
+        }
+    }
+
+    public void generateChunk(ServerLevel serverLevel, int x, int z) {
+        RandomSource randomSource = serverLevel.random;
+        int radius = randomSource.nextInt(8, 72);
         FlyingMountain flyingMountain = new FlyingMountain(
-                context.level(),
+                serverLevel,
                 randomSource,
-                context.origin().getX(),
-                context.origin().getZ(),
+                x,
+                z,
                 radius,
-                config.height.sample(randomSource),
-                config.depthScale.sample(randomSource),
-                config.maxVerticalGap.sample(randomSource),
-                config.depthOffset.sample(randomSource)
+                randomSource.nextInt(16, 48),
+                randomSource.nextInt(1, 3) + 0.5F,
+                4,
+                2
 
         );
+        flyingMountain.loadChunks();
         flyingMountain.originSquare();
         for(int i = 0; i < radius; i++) {
             flyingMountain.growAll();
         }
-        return flyingMountain.create();
+        flyingMountain.create();
     }
     private static final int[][] adjacentSquares = {
             {-1, -1}, {-1, 0}, {-1, 1}, {0, -1}, {0, 1}, {1, -1}, {1, 0}, {1, 1}
@@ -151,7 +183,7 @@ public class WizardMountainFeature extends Feature<WizardMountainConfig> {
                 square.growth += addedGrowth;
             }
         }
-        private void growSquare(Square square) {
+        private void growSquare(WizardMountainChunkHook.Square square) {
             if(square.grow() && square.radius <= radius) {
                 long squareKey = key(square.x, square.z);
                 interior.put(squareKey, square);
@@ -163,13 +195,13 @@ public class WizardMountainFeature extends Feature<WizardMountainConfig> {
             for(Square square : new ArrayList<>(outside.values())) {
                 growSquare(square);
             }
-            for(Square square : interior.values()) {
+            for(Square square : new ArrayList<>(interior.values())) {
                 square.grow();
             }
         }
-        private boolean create() {
+        private void create() {
             if(interior.isEmpty()) {
-                return false;
+                return;
             }
             for(Square square : interior.values()) {
                 int y = square.y;
@@ -183,22 +215,31 @@ public class WizardMountainFeature extends Feature<WizardMountainConfig> {
                 for(int j = endY; j > startY; j--) {
                     int newY = j + height;
                     BlockPos blockPos = new BlockPos(square.x, j, square.z);
-                    if(newY > level.getMaxBuildHeight()) {
-                        level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
+                    if(newY >= level.getMaxBuildHeight()) {
                         continue;
                     }
                     BlockState blockState = level.getBlockState(blockPos);
-                    if(blockState.getPistonPushReaction() != PushReaction.BLOCK) {
-                        BlockPos newBlockPos = new BlockPos(square.x, newY, square.z);
-                        level.setBlock(newBlockPos, blockState, 2);
-                        level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 2);
-                        if(!blockState.getFluidState().isEmpty()) {
-                            level.scheduleTick(newBlockPos, blockState.getFluidState().getType(), blockState.getFluidState().getType().getTickDelay(level));
+                    BlockPos newBlockPos = new BlockPos(square.x, newY, square.z);
+                    if(!blockState.is(BlockTags.FEATURES_CANNOT_REPLACE) && !level.getBlockState(newBlockPos).is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+                        if(j == startY + 1 || j == startY + 2) {
+                            if (blockState.is(Blocks.SAND)) {
+                                blockState = Blocks.SANDSTONE.defaultBlockState();
+                            } else if (blockState.is(Blocks.GRAVEL)) {
+                                blockState = Blocks.STONE.defaultBlockState();
+                            }
                         }
+                        level.setBlock(newBlockPos, blockState, 3);
+                        level.setBlock(blockPos, Blocks.AIR.defaultBlockState(), 3);
                     }
                 }
             }
-            return true;
+        }
+        private void loadChunks() {
+            for (int chunkX = (originX - radius) >> 4; chunkX <= (originX + radius) >> 4; chunkX++) {
+                for (int chunkZ = (originZ - radius) >> 4; chunkZ <= (originZ + radius) >> 4; chunkZ++) {
+                    level.getChunk(chunkX, chunkZ);
+                }
+            }
         }
     }
 }

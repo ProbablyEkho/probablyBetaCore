@@ -4,6 +4,7 @@ import dev.probablyekho.pbcore.probablyBetaCore;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Blocks;
@@ -87,7 +88,10 @@ public final class WorldAxisMarkChunkHook {
         boolean isAtCenter = x == 0 && z == 0;
         int topY = serverLevel.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) + (isAtCenter ? 9 : 4);
         for (int y = serverLevel.getMinBuildHeight(); y <= topY; y++) {
-            serverLevel.setBlock(new BlockPos(x, y, z), Blocks.GRANITE.defaultBlockState(), 2);
+            BlockPos pos = new BlockPos(x, y, z);
+            if (!serverLevel.getBlockState(pos).is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+                serverLevel.setBlock(pos, Blocks.GRANITE.defaultBlockState(), 2);
+            }
         }
         if (isAtCenter) {
             for(Direction direction : Direction.Plane.HORIZONTAL) {
@@ -102,8 +106,12 @@ public final class WorldAxisMarkChunkHook {
                 for(int pz = z - (96 - y); pz <= z + (96 - y); pz++) {
                     if (px == x - (96 - y) || px == x + (96 - y) || pz == z - (96 - y) || pz == z + (96 - y)) {
                         BlockPos pos = new BlockPos(px, y, pz);
-                        if (serverLevel.getBlockState(pos).getCollisionShape(serverLevel, pos).isEmpty()) {
-                            serverLevel.setBlock(pos, Blocks.GRANITE.defaultBlockState(), 2);
+                        if (!serverLevel.getBlockState(pos).is(BlockTags.FEATURES_CANNOT_REPLACE)) {
+                            if (serverLevel.random.nextInt(2) != 0) {
+                                serverLevel.setBlock(pos, Blocks.POLISHED_GRANITE.defaultBlockState(), 2);
+                            } else {
+                                serverLevel.setBlock(pos, Blocks.GRANITE.defaultBlockState(), 2);
+                            }
                         }
                     }
                 }

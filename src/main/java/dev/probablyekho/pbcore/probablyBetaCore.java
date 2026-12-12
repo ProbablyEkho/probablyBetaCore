@@ -8,7 +8,7 @@ import dev.probablyekho.pbcore.item.ArmorMaterialRegistry;
 import dev.probablyekho.pbcore.item.ItemRegistry;
 import dev.probablyekho.pbcore.item.QuiverItem;
 import dev.probablyekho.pbcore.sound.SoundRegistry;
-import dev.probablyekho.pbcore.worldgen.FeatureRegistry;
+import dev.probablyekho.pbcore.worldgen.WizardMountainChunkHook;
 import dev.probablyekho.pbcore.worldgen.WorldAxisMarkChunkHook;
 import net.minecraft.client.model.geom.ModelLayerLocation;
 import net.minecraft.core.BlockPos;
@@ -72,13 +72,13 @@ public class probablyBetaCore {
         // Do not add this line if there are no @SubscribeEvent-annotated functions in this class, like onServerStarting() below.
         NeoForge.EVENT_BUS.register(this);
         NeoForge.EVENT_BUS.register(new WorldAxisMarkChunkHook());
+        NeoForge.EVENT_BUS.register(new WizardMountainChunkHook());
 
         BlockRegistry.register(modEventBus);
         ItemRegistry.register(modEventBus);
         EntityRegistry.register(modEventBus);
         ArmorMaterialRegistry.register(modEventBus);
         SoundRegistry.register(modEventBus);
-        FeatureRegistry.register(modEventBus);
 
         // Register the item to a creative tab
         modEventBus.addListener(this::addCreative);
